@@ -50,7 +50,6 @@
 | [meeting-to-actions](meeting-to-actions/SKILL.md) | 会議ログを次のアクションに使える形へ整理する |
 | **表現 / 可視化** | 文章品質・図解 |
 | [animated-explainer](animated-explainer/SKILL.md) | 題材を図とキャプションが連動する縦型9:16のHTML説明アニメにし、シーンの意味に合う演出とキーボード操作を付ける |
-| [ffmpeg-skill](ffmpeg-skill/SKILL.md) | 外部の汎用FFmpeg編集スキル（kajisho5/ffmpeg-skill）への参照のみ |
 | [ffmpeg-video-edit](ffmpeg-video-edit/SKILL.md) | 動画の指定区間だけを倍速化し、下部中央に背景付きテロップを焼き込み、iOS向けのH.264/AAC MP4へ正規化する |
 | [ja-web-copy](ja-web-copy/SKILL.md) | Webサイトの日本語見出し・キャッチコピー・リード文・ボタン文言を、ポエム調やページ間重複を避けて事実から書く |
 | [japanese-proofreading-router](japanese-proofreading-router/SKILL.md) | 日本語の校正・推敲依頼を、目的に応じて外部の nihongo・yomiyasu・natural-japanese に振り分ける（各スキル本体の導入が必要） |
