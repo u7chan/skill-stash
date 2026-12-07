@@ -129,7 +129,7 @@ change
 
 ## Negative Test
 
-LLM-safeな制約では、正常系だけでなく意図的に誤った例を作って確認する。
+Web UI guardrailsの制約では、正常系だけでなく意図的に誤った例を作って確認する。
 
 例:
 

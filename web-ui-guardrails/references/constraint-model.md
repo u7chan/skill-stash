@@ -1,6 +1,6 @@
 # Constraint Model
 
-LLM-safe UI architectureでは、UIの自由度を一律に減らさない。**すでに決まっている設計判断だけを、適切な層で有限の選択肢へ変換する。**
+Web UI guardrailsでは、UIの自由度を一律に減らさない。**すでに決まっている設計判断だけを、適切な層で有限の選択肢へ変換する。**
 
 ## Constraint Layers
 
@@ -112,4 +112,4 @@ escape hatchは「何でもできる通常API」にしない。
 - designerがまだ判断していないresponsive behavior
 - performance改善が未検証のstyling technique
 
-LLM-safeは「選択肢が少ないほど良い」ではない。**正しい選択肢だけを狭くし、未決定部分の判断余地は残す。**
+Web UI guardrailsは「選択肢が少ないほど良い」ではない。**正しい選択肢だけを狭くし、未決定部分の判断余地は残す。**

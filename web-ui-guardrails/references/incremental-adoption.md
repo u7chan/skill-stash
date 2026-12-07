@@ -1,6 +1,6 @@
 # Incremental Adoption
 
-LLM-safe UI architectureは全面移行を前提にしない。既存UIで実際に起きているdriftから、小さく導入する。
+Web UI guardrailsは全面移行を前提にしない。既存UIで実際に起きているdriftから、小さく導入する。
 
 ## Start from Repeated Drift
 

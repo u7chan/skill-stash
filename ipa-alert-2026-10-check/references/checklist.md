@@ -1,4 +1,4 @@
-# Security Incident Audit チェックリスト
+# IPA 注意喚起 2026-10 チェックリスト
 
 出典（原文・更新の確認先）: IPA「不正アクセスによる漏えい等の事案を踏まえ、速やかに実施すべき対策等について」（2026-10-09）
 https://www.ipa.go.jp/security/security-alert/2026/alert20261009.html
