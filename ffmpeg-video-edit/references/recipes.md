@@ -1,14 +1,24 @@
 # フィルタレシピ
 
-`scripts/video-edit.sh` は「1区間の倍速 + 下部中央テロップ」専用。ここでは手でフィルタを組むときの型を示す。時刻は秒。`trim` の `end` は排他。
+`scripts/video-edit.sh` は「複数区間の倍速 + テロップ焼き込み + 検証」を処理する。ここでは手でフィルタを組むときの型を示す。時刻は秒。`trim` の `end` は排他。
+
+スクリプトで足りる例は先にそちらを試す。1区間なら `--start/--end/--speed`、複数区間なら `--segment START-END@SPEED` の繰り返しで済む。
+
+```bash
+./scripts/video-edit.sh -i in.mp4 -o out.mp4 \
+  --segment 0-1@1 --segment 1-2@2 --segment 3-4@0.5 --telop 'x2'
+```
+
+以下の手組みは、スクリプトが扱わない組み合わせ（区間ごとに別のテロップ、クリップ境界のトランジション、`--segment` の形式に落ちない指定）向け。
 
 ## 共通の考え方
 
 1. `setpts=PTS-STARTPTS` で0起点にし、`fps` と `setsar=1` で全セグメントの条件を揃える。
 2. `split` でセグメント数に分ける。音声も `asplit` する。フィルタは同じ入力ストリームを2回参照できない。
-3. 速度を変えるセグメントだけ `setpts=(PTS-STARTPTS)/倍率` と `atempo` を付ける。速度変更後は `fps` で再サンプリングしてCFRに戻す。
-4. `concat` で戻す。解像度・fps・SAR・音声のサンプルレート/チャンネルが一致していないと失敗する。
-5. テロップは対象セグメントの `setpts` の後に `drawtext` を付ける。
+3. `fps` 後のフレーム数は区間ごとに丸められる。連結前に、累積の区間境界をフレーム単位で丸め、`tpad` と `trim=end_frame` で区間のフレーム数を固定する。音声も `apad` と `atrim=end` で同じ長さに揃えないと、区間数だけずれる。
+4. 速度を変えるセグメントだけ `setpts=(PTS-STARTPTS)/倍率` と `atempo` を付ける。速度変更後は `fps` で再サンプリングしてCFRに戻す。
+5. `concat` で戻す。解像度・fps・SAR・音声のサンプルレート/チャンネルが一致していないと失敗する。
+6. テロップは連結後の映像に1回だけ `drawtext` を付け、`enable` で表示区間を切り替える。区間ごとの `setpts` の後に挿すと `drawtext` が区間数だけ増え、`t` も区間ローカルになる。
 
 ## 1区間だけ倍速（24s〜44sを3倍、他は等倍）
 
@@ -33,7 +43,7 @@ ffmpeg -hide_banner -i in.mp4 -filter_complex "\
 
 ## 複数区間を別々の倍率にする
 
-0〜1s等倍、1〜2sを2倍、2〜3s等倍、3〜4sを0.5倍、4〜6s等倍。出力は6.5秒になる。
+0〜1s等倍、1〜2sを2倍、2〜3s等倍、3〜4sを0.5倍、4〜6s等倍。出力は6.5秒になる。スクリプトなら `--segment 1-2@2 --segment 3-4@0.5` で同じ結果になる。
 
 ```bash
 ffmpeg -hide_banner -i in.mp4 -filter_complex "\
@@ -67,7 +77,8 @@ drawtext=fontfile=/path/font.ttf:text='>> x3':fontcolor=white:fontsize=72:
 ```
 
 - 下部中央: `x=(w-text_w)/2`、`y=h-text_h-Y`。`Y` が下端からの余白。
-- 上部中央: `y=Y`。
+- 上部中央: `y=Y`。中央: `y=(h-text_h)/2`。
+- 左下: `x=Y:y=h-text_h-Y`、右下: `x=w-text_w-Y:y=h-text_h-Y`。左上・右上も同じ要領。
 - 背景ボックス: `box=1`、`boxcolor=black@不透明度`、`boxborderw` が文字の周囲の余白。
 - 複数行は `textfile=` に改行を入れる。行間は `line_spacing`。
 - 文字サイズは元動画の高さに対する比率で決めると解像度違いでも同じ見た目になる（例: 高さ1252pxで72px ≈ 5.75%）。
@@ -89,6 +100,18 @@ drawtext=fontfile=/path/font.ttf:textfile=/tmp/telop.txt:expansion=none:...
 ```text
 drawtext=...,alpha='if(lt(t,0.4),t/0.4,if(gt(t,1.6),(2.0-t)/0.4,1))'
 ```
+
+表示区間を絞るときは `min` でクランプすると、区間の外で alpha=0 になる。複数区間を1つの式で覆うときは、区間ごとの項を `max` で束ねる。
+
+```text
+# 2〜3.33s と 4.33〜5.33s に、各端0.3秒フェード（at は区間の開始秒）
+alpha=max(0,if(lt(t,2),0,if(gt(t,3.33),0,min(min((t-2)/0.3,(3.33-t)/0.3),1))),
+          if(lt(t,4.33),0,if(gt(t,5.33),0,min(min((t-4.33)/0.3,(5.33-t)/0.3),1))))
+```
+
+- フェード秒は区間の尺の半分を超えないようにする（超えると中央で0に落ちる）。スクリプトの `--telop-fade` はこの上限で自動的にクランプする。
+- 隣接する表示区間は1つに結合する。結合しないと境界でフェードが0に落ちる。
+- `enable` と `alpha` の式に含まれる `,` はフィルタgraphの区切りと衝突するため、`\,` でエスケープする。
 
 ### 表示区間だけ出す
 

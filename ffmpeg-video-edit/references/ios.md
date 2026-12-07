@@ -54,7 +54,12 @@ grep -abo moov out.mp4 | head -1
 
 ## 検証
 
+`--ios --verify` で以下をまとめて確認できる。個別に見るときは `references/verify.md` のコマンドを使う。
+
 ```bash
+./scripts/video-edit.sh -i in.mp4 -o out.mp4 --start 24 --end 44 --speed 3 \
+  --telop '>> x3' --ios --verify
+
 ffprobe -v error \
   -show_entries stream=codec_name,profile,level,pix_fmt,width,height,r_frame_rate,sample_rate,channels \
   -show_entries format=duration -of default=noprint_wrappers=1 out.mp4
