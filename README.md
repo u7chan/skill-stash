@@ -25,6 +25,7 @@
 | [development-simplicity-review](development-simplicity-review/SKILL.md) | 社内・個人開発の開発中プロジェクトをKISSの観点でレビューし、不要な互換・移行・残骸・過剰実装を抑える |
 | [digital-agency-design-system](digital-agency-design-system/SKILL.md) | デジタル庁デザインシステムのトークン・コンポーネント・公式アイコンを使い、行政系の画面をアクセシビリティ要件込みで再現する |
 | [frontend-engineering-baseline](frontend-engineering-baseline/SKILL.md) | TypeScriptフロントエンドの開発基盤を調査し、必要な品質・安全性・再現性を最小変更で整える |
+| [game-feel](game-feel/SKILL.md) | ゲームの操作感・打撃感・爽快感を改善する演出16種を選定・実装・検証する |
 | [ja-typography](ja-typography/SKILL.md) | 日本語WebページのCSS（lang・字間・行間・改行・フォント順・約物・縦書き）を和文組版基準で書く・直す |
 | [llm-safe-ui-architecture](llm-safe-ui-architecture/SKILL.md) | LLMが生成・変更するUIの設計判断を実行可能な制約へ落とし込み、UI driftを防ぐ |
 | [modern-frontend-code](modern-frontend-code/SKILL.md) | 対象ブラウザーとBaselineを基準に、標準HTML/CSS/JSと最小限のARIAでモダンかつ簡潔に書く |
