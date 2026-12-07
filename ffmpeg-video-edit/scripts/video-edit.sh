@@ -285,6 +285,17 @@ positive_or_empty() {
   awk -v v="$1" 'BEGIN { if (v ~ /^[0-9]+([.][0-9]+)?$/ && v + 0 > 0) print v; }'
 }
 
+# End of the audio, from the packet timestamps in the given read interval.
+audio_end_from_packets() {
+  "$FFPROBE" -v error -select_streams a:0 \
+    -show_entries packet=pts_time,duration_time -of csv=p=0 \
+    -read_intervals "$2" "$1" 2>/dev/null |
+  awk -F, 'BEGIN { m = 0 }
+    { p = $1 + 0; d = ($2 == "N/A" || $2 == "") ? 0 : $2 + 0
+      if (p + d > m) m = p + d }
+    END { if (m > 0) printf "%.6f", m }'
+}
+
 V_DUR=$(positive_or_empty "$(stream_duration v:0)")
 if [ -z "$V_DUR" ]; then
   V_FRAMES=$("$FFPROBE" -v error -select_streams v:0 -show_entries stream=nb_frames \
@@ -315,7 +326,18 @@ if (( HAS_AUDIO )); then
       8) A_LAYOUT='7.1' ;;
     esac
   fi
+  # Matroska and webm report no stream duration. Fall back to the timestamps of
+  # the audio packets, otherwise a segment that lies after the sound would be
+  # trimmed to nothing and the padding would fail.
   A_DUR=$(positive_or_empty "$(ainfo_get duration)")
+  if [ -z "$A_DUR" ]; then
+    A_SCAN_END=$(awk -v d="$DUR" 'BEGIN { printf "%.3f", d + 1 }')
+    A_SCAN_HALF=$(awk -v d="$DUR" 'BEGIN { printf "%.3f", d / 2 }')
+    A_DUR=$(audio_end_from_packets "$INPUT" "${A_SCAN_HALF}%${A_SCAN_END}")
+    if [ -z "$A_DUR" ]; then
+      A_DUR=$(audio_end_from_packets "$INPUT" "0%${A_SCAN_END}")
+    fi
+  fi
   [ -n "$A_DUR" ] || A_DUR=$DUR
   [ -n "$A_RATE" ] || A_RATE=48000
   [ -n "$A_FMT" ] || A_FMT='fltp'
