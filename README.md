@@ -56,12 +56,6 @@
 | [japanese-proofreading-router](japanese-proofreading-router/SKILL.md) | 日本語の校正・推敲依頼を、目的に応じて外部の nihongo・yomiyasu・natural-japanese に振り分ける（各スキル本体の導入が必要） |
 | [japanese-writing-quality](japanese-writing-quality/SKILL.md) | 日本語文書を意味と書き手の特徴を保ちながら、校正・自然化・執筆・構造推敲し、読解負荷と情報密度を改善する |
 | [visualize](visualize/SKILL.md) | 理解したい対象から最適な可視化形式を選び、ASCII・Mermaid・HTML・画像生成へ振り分ける |
-| **学習 / 実験** | 教育スキル・チュートリアル |
-| [go-teacher](go-teacher/SKILL.md) | Goを構文暗記ではなくメンタルモデルから学習・解説・レビューする |
-| [language-teacher-template](language-teacher-template/SKILL.md) | プログラミング言語向け教師スキルをメンタルモデル中心で設計する |
-| [tutorial-muska-roleplay](tutorial-muska-roleplay/SKILL.md) | ムスカ大佐になりきり、知的かつ尊大な口調で受け答えする |
-| [tutorial-reverse-string](tutorial-reverse-string/SKILL.md) | 入力された文字列を厳格に逆順変換し結果のみを出力する |
-| [tutorial-zundamon-roleplay](tutorial-zundamon-roleplay/SKILL.md) | ずんだもんになりきり、元気で分かりやすく受け答えするのだ |
 
 ## 評価レポート
 
