@@ -43,7 +43,7 @@ Segments:
                         default. Do not mix --segment with --start/--end.
 
 Telop:
-  --telop '>> x3'       Text burned into the sped-up intervals, bottom center,
+  --telop '>> x3'       Text burned into the intervals you ask for, bottom center,
                         with a translucent box. Prefer this for short text.
   --telop-file FILE     Read the text from a file (use for quotes, '%', or
                         multi-line text; avoids drawtext escaping problems).
@@ -51,8 +51,8 @@ Telop:
                         bottom-right, top-left or top-right.
   --telop-window START-END
                         Show the telop only in this OUTPUT-timeline range.
-                        Repeatable. Default: the output range of every sped-up
-                        segment.
+                        Repeatable. Default: the output range of every interval
+                        you ask for (at 1x too).
   --telop-fade SEC      Fade the telop in and out over SEC seconds at the edges
                         of each window. Default: no fade.
   --font FILE           Font file. Auto-detected with fontconfig when omitted.
@@ -274,6 +274,53 @@ awk -v f="$FPS_NUM" 'BEGIN { exit !(f > 0) }' || { FPS_STR='30/1'; FPS_NUM='30.0
 HAS_AUDIO=0
 A_STREAM=$("$FFPROBE" -v error -select_streams a:0 -show_entries stream=index -of csv=p=0 "$INPUT")
 if [ -n "$A_STREAM" ]; then HAS_AUDIO=1; fi
+
+# Sound and picture can end at different times. Probe both so the segments can
+# be filled instead of silently shrinking.
+stream_duration() {
+  "$FFPROBE" -v error -select_streams "$1" -show_entries stream=duration \
+    -of default=nw=1:nk=1 "$INPUT" 2>/dev/null | head -1
+}
+positive_or_empty() {
+  awk -v v="$1" 'BEGIN { if (v ~ /^[0-9]+([.][0-9]+)?$/ && v + 0 > 0) print v; }'
+}
+
+V_DUR=$(positive_or_empty "$(stream_duration v:0)")
+if [ -z "$V_DUR" ]; then
+  V_FRAMES=$("$FFPROBE" -v error -select_streams v:0 -show_entries stream=nb_frames \
+    -of default=nw=1:nk=1 "$INPUT" 2>/dev/null | head -1)
+  if [[ $V_FRAMES =~ ^[0-9]+$ ]] && (( V_FRAMES > 0 )); then
+    V_DUR=$(awk -v n="$V_FRAMES" -v f="$FPS_NUM" 'BEGIN { printf "%.6f", n / f }')
+  fi
+fi
+[ -n "$V_DUR" ] || V_DUR=$DUR
+
+A_DUR=''
+A_RATE=''
+A_LAYOUT=''
+A_FMT=''
+if (( HAS_AUDIO )); then
+  A_INFO=$("$FFPROBE" -v error -select_streams a:0 \
+    -show_entries stream=sample_rate,channels,channel_layout,sample_fmt,duration \
+    -of default=nw=1 "$INPUT" 2>/dev/null || true)
+  ainfo_get() { printf '%s\n' "$A_INFO" | awk -v k="$1" -F= '$1 == k { sub(/^[^=]*=/, ""); print; exit }'; }
+  A_RATE=$(positive_or_empty "$(ainfo_get sample_rate)")
+  A_FMT=$(ainfo_get sample_fmt)
+  A_LAYOUT=$(ainfo_get channel_layout)
+  if [ -z "$A_LAYOUT" ]; then
+    case "$(ainfo_get channels)" in
+      1) A_LAYOUT='mono' ;;
+      2) A_LAYOUT='stereo' ;;
+      6) A_LAYOUT='5.1' ;;
+      8) A_LAYOUT='7.1' ;;
+    esac
+  fi
+  A_DUR=$(positive_or_empty "$(ainfo_get duration)")
+  [ -n "$A_DUR" ] || A_DUR=$DUR
+  [ -n "$A_RATE" ] || A_RATE=48000
+  [ -n "$A_FMT" ] || A_FMT='fltp'
+  [ -n "$A_LAYOUT" ] || A_LAYOUT='mono'
+fi
 
 # --- resolve sped-up segments ------------------------------------------------
 
@@ -613,25 +660,54 @@ fi
 
 parts=()
 vpre="[0:v]setpts=PTS-STARTPTS"
+if awk -v v="$V_DUR" -v d="$DUR" 'BEGIN { exit !(v < d - 0.001) }'; then
+  # The picture stops before the sound (or before the requested range): clone
+  # the last frame so the later segments still have something to cut from.
+  V_PAD=$(awk -v v="$V_DUR" -v d="$DUR" 'BEGIN { printf "%.6f", d - v + 1 }')
+  vpre+=",tpad=stop_mode=clone:stop_duration=${V_PAD}"
+fi
 if (( NEED_EVEN )) && ! (( IOS && NEED_SCALE )); then
   vpre+=",scale=trunc(iw/2)*2:trunc(ih/2)*2"
 fi
 vpre+=",fps=${FPS_OUT_STR},setsar=1"
+
+# Segments that fall entirely after the end of the sound get generated silence
+# instead of an empty trim: apad on an empty stream emits garbage timestamps and
+# the muxer aborts with a non-monotonic DTS error.
+A_USE=(); A_LABEL=()
+A_SPLITS=0
+for ((i = 0; i < N; i++)); do
+  if (( HAS_AUDIO )) && awk -v s="${P_START[$i]}" -v e="${P_END[$i]}" -v d="$A_DUR" \
+      'BEGIN { m = (e < d) ? e : d; exit !(m - s > 0.0005) }'; then
+    A_USE+=('1')
+    A_LABEL+=("${A_SPLITS}")
+    A_SPLITS=$((A_SPLITS + 1))
+  else
+    A_USE+=('0')
+    A_LABEL+=('')
+  fi
+done
 
 if (( N > 1 )); then
   vfeed=''
   afeed=''
   for ((i = 0; i < N; i++)); do
     vfeed+="[vs$i]"
-    afeed+="[as$i]"
+  done
+  for ((j = 0; j < A_SPLITS; j++)); do
+    afeed+="[as$j]"
   done
   parts+=("${vpre},split=${N}${vfeed}")
-  if (( HAS_AUDIO )); then
-    parts+=("[0:a]asetpts=PTS-STARTPTS,asplit=${N}${afeed}")
+  if (( A_SPLITS > 0 )); then
+    if (( A_SPLITS > 1 )); then
+      parts+=("[0:a]asetpts=PTS-STARTPTS,asplit=${A_SPLITS}${afeed}")
+    else
+      parts+=("[0:a]asetpts=PTS-STARTPTS${afeed}")
+    fi
   fi
 else
   parts+=("${vpre}[vs0]")
-  if (( HAS_AUDIO )); then
+  if (( A_SPLITS > 0 )); then
     parts+=("[0:a]asetpts=PTS-STARTPTS[as0]")
   fi
 fi
@@ -655,17 +731,13 @@ for ((i = 0; i < N; i++)); do
   seg_speed=${P_SPEED[$i]}
 
   vseg="[vs${i}]trim=start=${seg_start}"
-  aseg="[as${i}]atrim=start=${seg_start}"
   if awk -v e="$seg_end" -v d="$DUR" 'BEGIN { exit !(e < d - 0.000001) }'; then
     vseg+=":end=${seg_end}"
-    aseg+=":end=${seg_end}"
   fi
   vseg+=",setpts=PTS-STARTPTS"
-  aseg+=",asetpts=PTS-STARTPTS"
 
   if awk -v x="$seg_speed" 'BEGIN { exit !(x != 1) }'; then
     vseg+=",setpts=(PTS-STARTPTS)/${seg_speed},fps=${FPS_OUT_STR}"
-    aseg+=",$(atempo_chain "$seg_speed")"
   fi
 
   # tpad guarantees enough frames for trim to reach the budget, including on a
@@ -675,11 +747,32 @@ for ((i = 0; i < N; i++)); do
 
   # atempo rounds each segment to the sample grid, so the sound drifts against
   # the picture as segments pile up. Pad and cut the audio to the length of the
-  # picture segment, which is what concat will lay down anyway.
+  # picture segment, which is what concat will lay down anyway. The padding is
+  # sized to the part of the segment the source cannot cover.
   if (( HAS_AUDIO )); then
     seg_audio_len=$(awk -v k="${P_FRAMES[$i]}" -v r="$FPS_OUT_NUM" \
       'BEGIN { printf "%.6f", k / r }')
-    aseg+=",apad=pad_dur=${TPAD_DUR},atrim=end=${seg_audio_len}"
+    if [ "${A_USE[$i]}" = '1' ]; then
+      aseg="[as${A_LABEL[$i]}]atrim=start=${seg_start}"
+      if awk -v e="$seg_end" -v d="$DUR" 'BEGIN { exit !(e < d - 0.000001) }'; then
+        aseg+=":end=${seg_end}"
+      fi
+      aseg+=",asetpts=PTS-STARTPTS"
+      if awk -v x="$seg_speed" 'BEGIN { exit !(x != 1) }'; then
+        aseg+=",$(atempo_chain "$seg_speed")"
+      fi
+      aseg+=",apad=pad_dur=$(awk -v s="$seg_start" -v e="$seg_end" -v d="$A_DUR" \
+        -v x="$seg_speed" -v l="$seg_audio_len" -v m="$TPAD_DUR" 'BEGIN {
+          cover = (e < d ? e : d) - s
+          if (cover < 0) cover = 0
+          pad = l - cover / x + m
+          printf "%.6f", pad
+        }'),atrim=end=${seg_audio_len}"
+    else
+      aseg="anullsrc=r=${A_RATE}:cl=mono,atrim=end=${seg_audio_len}"
+      aseg+=",aformat=sample_fmts=${A_FMT}:sample_rates=${A_RATE}:channel_layouts=${A_LAYOUT}"
+      aseg+=",asetpts=PTS-STARTPTS"
+    fi
   fi
 
   parts+=("${vseg}[v${i}]")
