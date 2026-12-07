@@ -19,18 +19,22 @@
 | [rag-system-design](rag-system-design/SKILL.md) | RAGありきにせず、質問とデータの性質から知識取得方式を壁打ち・設計する |
 | **開発 / 設計・品質** | 言語・フロントエンド・API・設計判断 |
 | [adr](adr/SKILL.md) | 重要な技術判断を短いADRとして残し、必要に応じてAGENTS.mdから参照させる |
+| [ai-slop-review](ai-slop-review/SKILL.md) | AIが生成したWebサイト・フロントエンドに残る「AI臭さ」（AIスロップ）を機械検出と目視チェックで点検する |
 | [api-design](api-design/SKILL.md) | HTTP/Web APIをRFC・IETF仕様基準で設計・レビューする |
 | [bundle-efficient-module-design](bundle-efficient-module-design/SKILL.md) | JS/TSのmodule boundaryをtree-shakingしやすく設計し、bundle削減を実測で検証する |
 | [development-simplicity-review](development-simplicity-review/SKILL.md) | 社内・個人開発の開発中プロジェクトをKISSの観点でレビューし、不要な互換・移行・残骸・過剰実装を抑える |
 | [digital-agency-design-system](digital-agency-design-system/SKILL.md) | デジタル庁デザインシステムのトークン・コンポーネント・公式アイコンを使い、行政系の画面をアクセシビリティ要件込みで再現する |
 | [frontend-engineering-baseline](frontend-engineering-baseline/SKILL.md) | TypeScriptフロントエンドの開発基盤を調査し、必要な品質・安全性・再現性を最小変更で整える |
+| [ja-typography](ja-typography/SKILL.md) | 日本語WebページのCSS（lang・字間・行間・改行・フォント順・約物・縦書き）を和文組版基準で書く・直す |
 | [llm-safe-ui-architecture](llm-safe-ui-architecture/SKILL.md) | LLMが生成・変更するUIの設計判断を実行可能な制約へ落とし込み、UI driftを防ぐ |
+| [modern-frontend-code](modern-frontend-code/SKILL.md) | 対象ブラウザーとBaselineを基準に、標準HTML/CSS/JSと最小限のARIAでモダンかつ簡潔に書く |
 | [modern-go](modern-go/SKILL.md) | 対象Goバージョンに合わせてmodern idiomを選び、挙動を保った最小変更として適用する |
 | [pyxel-cube](pyxel-cube/SKILL.md) | Pyxel CubeのNodeツリー・3D描画・GLB・物理演算でレトロ3Dゲームを実装・検証する |
 | [react-effect-discipline](react-effect-discipline/SKILL.md) | useEffectを外部システムとの同期に限定し、適切な代替・依存関係・cleanupを判断する |
 | [refactoring-review](refactoring-review/SKILL.md) | 挙動を維持しながら重複・責務・過剰設計・不要な互換・コメントとDocコメントの不整合を整理する |
 | [scroll-motion](scroll-motion/SKILL.md) | スクロール演出24種をCSS優先で選定・実装し、静的ショールームとCSS/Tailwindのサンプルから適用する |
 | [ui-design](ui-design/SKILL.md) | Web UIの参考調査・視覚設計・実画面レビュー・最終調整を変更規模に応じて行う |
+| [web-visual-design](web-visual-design/SKILL.md) | AIにありがちな定番デザインへ流れず、サイトの内容とブランドから色・装飾・情報量を決める |
 | **基盤 / インフラ** | Docker・IaC・ローカル検証 |
 | [docker-best-practices](docker-best-practices/SKILL.md) | Docker環境を計測して原因を特定し、build・runtime・storage・security・hostの必要な改善だけを安全に適用する |
 | [terraform-aws-local](terraform-aws-local/SKILL.md) | Docker + FlociでAWS向けTerraform IaCを実AWSなしに段階的に設計・検証する |
@@ -48,6 +52,7 @@
 | [animated-explainer](animated-explainer/SKILL.md) | 題材を図とキャプションが連動する縦型9:16のHTML説明アニメにし、シーンの意味に合う演出とキーボード操作を付ける |
 | [ffmpeg-skill](ffmpeg-skill/SKILL.md) | 外部の汎用FFmpeg編集スキル（kajisho5/ffmpeg-skill）への参照のみ |
 | [ffmpeg-video-edit](ffmpeg-video-edit/SKILL.md) | 動画の指定区間だけを倍速化し、下部中央に背景付きテロップを焼き込み、iOS向けのH.264/AAC MP4へ正規化する |
+| [ja-web-copy](ja-web-copy/SKILL.md) | Webサイトの日本語見出し・キャッチコピー・リード文・ボタン文言を、ポエム調やページ間重複を避けて事実から書く |
 | [japanese-proofreading-router](japanese-proofreading-router/SKILL.md) | 日本語の校正・推敲依頼を、目的に応じて外部の nihongo・yomiyasu・natural-japanese に振り分ける（各スキル本体の導入が必要） |
 | [japanese-writing-quality](japanese-writing-quality/SKILL.md) | 日本語文書を意味と書き手の特徴を保ちながら、校正・自然化・執筆・構造推敲し、読解負荷と情報密度を改善する |
 | [visualize](visualize/SKILL.md) | 理解したい対象から最適な可視化形式を選び、ASCII・Mermaid・HTML・画像生成へ振り分ける |

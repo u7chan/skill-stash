@@ -1,0 +1,43 @@
+:root { --ink: #222; --accent: #c60; }
+.hero {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.eyebrow {
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+.incident {
+  border-left: 4px solid #b45309;
+  border-radius: 12px;
+  padding: 16px;
+}
+.glass {
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(12px);
+}
+.card {
+  color: var(--ink);
+}
+.card:hover {
+  color: var(--accent);
+}
+.link { color: var(--ink); }
+.link:hover { color: var(--accent); }
+.thumbnail img {
+  transition: transform 0.31s ease;
+}
+.thumbnail:hover img {
+  transform: scale(1.078);
+}
+@media (max-width: 600px) {
+  .grid { grid-template-columns: 1fr; }
+}
+@media (min-width: 601px) {
+  .grid { grid-template-columns: repeat(3, 1fr); }
+}

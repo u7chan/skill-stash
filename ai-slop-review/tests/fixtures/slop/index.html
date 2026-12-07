@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>灯り舎</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <nav role="navigation" aria-label="Main Navigation">
+    <ul>
+      <li><a href="/">🏠 ホーム</a></li>
+      <li><a href="/works.html">💡 商品一覧</a></li>
+      <li><a href="/about.html">👥 工房について</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <p class="eyebrow">SMALL LIGHTING STUDIO</p>
+    <h1>夜を、ほどく。</h1>
+    <p>灯り舎は、部屋の空気に合わせて選べる照明をつくる工房です。光の色や広がりを考えた器具で、食卓や読書の時間をやさしく照らします。</p>
+    <button id="open">設定を確認</button>
+  </section>
+  <section>
+    <h2>もう一度、光の中へ。</h2>
+    <div class="incident">
+      <span class="badge">調査中</span>
+      <p>一部の商品の発送が遅れています。</p>
+    </div>
+  </section>
+  <div role="group" aria-labelledby="theme-chooser">
+    <p id="theme-chooser">あとから変更できます</p>
+    <label><input type="radio" name="theme" value="light" aria-describedby="theme-chooser"> ライト</label>
+    <label><input type="radio" name="theme" value="dark" aria-describedby="theme-chooser"> ダーク</label>
+  </div>
+  <div class="card" onclick="location.href='/works.html'">商品を見る</div>
+</main>
+<div class="overlay">
+  <div role="dialog" aria-modal="true" aria-label="設定の確認">
+    <p>文字の大きさは「標準」です。</p>
+    <button id="close">とじる</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

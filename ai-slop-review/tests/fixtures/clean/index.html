@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>灯り舎｜布と和紙の照明工房</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <nav>
+    <ul>
+      <li><a href="/" aria-current="page">ホーム</a></li>
+      <li><a href="/works.html">商品一覧</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+  <h1>布と和紙のシェードを選べる照明工房</h1>
+  <p>部屋の広さと使う場面に合わせて、ペンダントライトとテーブルランプを一点ずつ仕立てます。</p>
+  <button command="show-modal" commandfor="confirm-dialog">設定を確認</button>
+  <dialog id="confirm-dialog" closedby="any">
+    <h2>設定の確認</h2>
+    <p>文字の大きさは「標準」です。</p>
+    <button command="close" commandfor="confirm-dialog">とじる</button>
+  </dialog>
+  <fieldset>
+    <legend>表示テーマ</legend>
+    <p>あとから変更できます</p>
+    <label><input type="radio" name="theme" value="light"> ライト</label>
+    <label><input type="radio" name="theme" value="dark"> ダーク</label>
+  </fieldset>
+  <a class="card" href="/works.html">商品一覧を見る</a>
+  <div class="guide"><div class="progress"></div></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
