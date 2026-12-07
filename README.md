@@ -54,6 +54,7 @@
 | [ffmpeg-speedup-telop](ffmpeg-speedup-telop/SKILL.md) | 動画の指定区間を倍速化してテロップを焼き込み、iOS向けのH.264/AAC MP4へ正規化し、出力を自動検証する |
 | [ja-proofread-router](ja-proofread-router/SKILL.md) | 日本語の校正・推敲依頼を、目的に応じて外部の nihongo・yomiyasu・natural-japanese に振り分ける（各スキル本体の導入が必要） |
 | [ja-writing](ja-writing/SKILL.md) | 日本語文書を意味と書き手の特徴を保ちながら、校正・自然化・執筆・構造推敲し、読解負荷と情報密度を改善する |
+| [slide-storytelling](slide-storytelling/SKILL.md) | 12種類の構成手法からスライドの論理構造・メッセージ・ストーリーボードを出力形式に依存せず設計・レビューする |
 | [visual-format-picker](visual-format-picker/SKILL.md) | 理解したい対象から最適な可視化形式を選び、ASCII・Mermaid・HTML・画像生成へ振り分ける |
 | [web-ja-copy](web-ja-copy/SKILL.md) | Webサイトの日本語見出し・キャッチコピー・リード文・ボタン文言を、ポエム調やページ間重複を避けて事実から書く |
 
