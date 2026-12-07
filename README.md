@@ -14,7 +14,6 @@
 | [agent-topology-design](agent-topology-design/SKILL.md) | 複雑な作業をTask・依存関係・検証条件へ分解し、必要最小限の実行トポロジーを設計する |
 | [agent-ui-streaming](agent-ui-streaming/SKILL.md) | AIエージェントUIのリアルタイム通信をSSE基準で設計・実装する |
 | [harness-diet](harness-diet/SKILL.md) | フロンティアモデル向けハーネスの過剰指示・常時ロード・停止条件を診断し、最小改善案を出す |
-| [issue-pr-orchestrator](issue-pr-orchestrator/SKILL.md) | Issue実装からPRレビュー完了までを委譲・管理する |
 | [retrieval-design](retrieval-design/SKILL.md) | RAGありきにせず、質問とデータの性質から知識取得方式を壁打ち・設計する |
 | **開発 / 設計・品質** | 言語・フロントエンド・API・設計判断 |
 | [adr](adr/SKILL.md) | 重要な技術判断を短いADRとして残し、必要に応じてAGENTS.mdから参照させる |
