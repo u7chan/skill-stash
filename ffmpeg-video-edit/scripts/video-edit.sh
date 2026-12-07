@@ -698,9 +698,13 @@ vpre+=",fps=${FPS_OUT_STR},setsar=1"
 # the muxer aborts with a non-monotonic DTS error.
 A_USE=(); A_LABEL=()
 A_SPLITS=0
+# A millisecond of sound is not worth keeping: atempo turns it into a couple of
+# frames, and padding that sliver is what produced the bad timestamps. Treat
+# anything shorter than one audio frame as no sound at all.
+A_MIN_COVER='0.050'
 for ((i = 0; i < N; i++)); do
-  if (( HAS_AUDIO )) && awk -v s="${P_START[$i]}" -v e="${P_END[$i]}" -v d="$A_DUR" \
-      'BEGIN { m = (e < d) ? e : d; exit !(m - s > 0.0005) }'; then
+  if (( HAS_AUDIO )) && awk -v s="${P_START[$i]}" -v e="${P_END[$i]}" -v d="$A_DUR" -v m="$A_MIN_COVER" \
+      'BEGIN { end = (e < d) ? e : d; exit !(end - s > m) }'; then
     A_USE+=('1')
     A_LABEL+=("${A_SPLITS}")
     A_SPLITS=$((A_SPLITS + 1))
@@ -789,7 +793,7 @@ for ((i = 0; i < N; i++)); do
           if (cover < 0) cover = 0
           pad = l - cover / x + m
           printf "%.6f", pad
-        }'),atrim=end=${seg_audio_len}"
+        }'),atrim=end=${seg_audio_len},asetpts=N/SR/TB"
     else
       aseg="anullsrc=r=${A_RATE}:cl=mono,atrim=end=${seg_audio_len}"
       aseg+=",aformat=sample_fmts=${A_FMT}:sample_rates=${A_RATE}:channel_layouts=${A_LAYOUT}"
