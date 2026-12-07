@@ -338,36 +338,41 @@ if ! PARTITION=$(printf '%s\n' "${SEG_LINES[@]}" | sort -k1,1n | awk -v d="$DUR"
       if (st[i] < cur - 0.000001) {
         printf "segments overlap near %.3fs\n", st[i] > "/dev/stderr"; exit 4
       }
-      if (st[i] > cur + 0.000001) printf "%.6f %.6f 1.000000\n", cur, st[i]
-      printf "%.6f %.6f %.6f\n", st[i], en[i], sp[i]
+      if (st[i] > cur + 0.000001) printf "%.6f %.6f 1.000000 0\n", cur, st[i]
+      printf "%.6f %.6f %.6f 1\n", st[i], en[i], sp[i]
       cur = en[i]
     }
-    if (d - cur > 0.000001) printf "%.6f %.6f 1.000000\n", cur, d
+    if (d - cur > 0.000001) printf "%.6f %.6f 1.000000 0\n", cur, d
   }'); then
   die "invalid --segment values (see the message above)"
 fi
 
-P_START=(); P_END=(); P_SPEED=()
-while read -r p_a p_b p_s; do
-  P_START+=("$p_a"); P_END+=("$p_b"); P_SPEED+=("$p_s")
+# The fourth column marks the intervals the user asked for (1) versus the 1x
+# gaps the script inserted (0). The telop uses it to decide where to appear.
+P_START=(); P_END=(); P_SPEED=(); P_DECL=()
+while read -r p_a p_b p_s p_d; do
+  P_START+=("$p_a"); P_END+=("$p_b"); P_SPEED+=("$p_s"); P_DECL+=("$p_d")
 done <<<"$PARTITION"
 N=${#P_START[@]}
 (( N > 0 )) || die "no segment to render"
 
-# Expected output length and the output-timeline ranges of the sped-up parts.
+# Expected output length and the output-timeline ranges of the requested
+# intervals. A requested interval keeps its telop even at 1x, which is how
+# --start/--end behaved before --segment existed.
 EXPECTED='0.000000'
+P_LEN=(); CUM_OUT=(0)
 OUT_S=(); OUT_E=()
 out_t='0.000000'
-SPED_MAP=()
 for ((i = 0; i < N; i++)); do
   seg_len=$(awk -v a="${P_START[$i]}" -v b="${P_END[$i]}" -v x="${P_SPEED[$i]}" \
     'BEGIN { printf "%.6f", (b - a) / x }')
-  if awk -v x="${P_SPEED[$i]}" 'BEGIN { exit !(x != 1) }'; then
+  P_LEN+=("$seg_len")
+  if [ "${P_DECL[$i]}" = '1' ]; then
     OUT_S+=("$out_t")
     OUT_E+=("$(awk -v t="$out_t" -v l="$seg_len" 'BEGIN { printf "%.6f", t + l }')")
-    SPED_MAP+=("$i")
   fi
   out_t=$(awk -v t="$out_t" -v l="$seg_len" 'BEGIN { printf "%.6f", t + l }')
+  CUM_OUT+=("$out_t")
   EXPECTED=$out_t
 done
 
@@ -390,6 +395,26 @@ if (( IOS )) && awk -v f="$FPS_OUT_NUM" 'BEGIN { exit !(f > 30.001) }'; then
   FPS_OUT_NUM='30.000000'
   warn "capped the frame rate at 30 fps for iOS"
 fi
+
+# --- frame budget -----------------------------------------------------------
+# Resampling a segment to the output rate rounds its length down to a whole
+# frame, and the loss accumulates over segments: with five 4x segments the
+# picture ends up a few frames shorter than the sound. Round the cumulative
+# boundaries once, then force every segment to its share of frames, so the
+# error stays within one frame no matter how many segments there are.
+P_FRAMES=()
+FRAMES_TOTAL=0
+prev_f=0
+for ((i = 0; i < N; i++)); do
+  cum=${CUM_OUT[$((i + 1))]}
+  f=$(awk -v t="$cum" -v r="$FPS_OUT_NUM" 'BEGIN { printf "%d", t * r + 0.5 }')
+  k=$((f - prev_f))
+  (( k >= 1 )) || k=1
+  P_FRAMES+=("$k")
+  prev_f=$((prev_f + k))
+done
+FRAMES_TOTAL=$prev_f
+TPAD_DUR=$(awk -v f="$FPS_OUT_NUM" 'BEGIN { printf "%.6f", 3 / f + 0.1 }')
 
 # --- font / telop -----------------------------------------------------------
 
@@ -511,12 +536,15 @@ if [ -n "$TELOP" ] || [ -n "$TELOP_FILE" ]; then
       fi
       WIN_S+=("$w_s"); WIN_E+=("$w_e")
     done
-    # sort by start
-    mapfile -t WINDOWS < <(
-      for ((i = 0; i < ${#WIN_S[@]}; i++)); do
-        printf '%s %s\n' "${WIN_S[$i]}" "${WIN_E[$i]}"
-      done | sort -k1,1n
-    )
+    # Sort by start. Avoid mapfile so the script runs on bash 3.2 (macOS).
+    SORTED=$(for ((i = 0; i < ${#WIN_S[@]}; i++)); do
+      printf '%s %s\n' "${WIN_S[$i]}" "${WIN_E[$i]}"
+    done | sort -k1,1n)
+    WINDOWS=()
+    while read -r w_a w_b; do
+      [ -n "$w_a" ] || continue
+      WINDOWS+=("$w_a $w_b")
+    done <<<"$SORTED"
   else
     WINDOWS=()
     for ((i = 0; i < ${#OUT_S[@]}; i++)); do
@@ -640,6 +668,20 @@ for ((i = 0; i < N; i++)); do
     aseg+=",$(atempo_chain "$seg_speed")"
   fi
 
+  # tpad guarantees enough frames for trim to reach the budget, including on a
+  # segment that ends at the end of the source. The padding is cloned from the
+  # last frame and dropped by trim.
+  vseg+=",tpad=stop_mode=clone:stop_duration=${TPAD_DUR},trim=end_frame=${P_FRAMES[$i]}"
+
+  # atempo rounds each segment to the sample grid, so the sound drifts against
+  # the picture as segments pile up. Pad and cut the audio to the length of the
+  # picture segment, which is what concat will lay down anyway.
+  if (( HAS_AUDIO )); then
+    seg_audio_len=$(awk -v k="${P_FRAMES[$i]}" -v r="$FPS_OUT_NUM" \
+      'BEGIN { printf "%.6f", k / r }')
+    aseg+=",apad=pad_dur=${TPAD_DUR},atrim=end=${seg_audio_len}"
+  fi
+
   parts+=("${vseg}[v${i}]")
   if (( HAS_AUDIO )); then
     parts+=("${aseg}[a${i}]")
@@ -722,7 +764,7 @@ verify_output() {
 
   local vinfo
   vinfo=$("$FFPROBE" -v error -select_streams v:0 \
-    -show_entries stream=codec_name,profile,level,pix_fmt,width,height,r_frame_rate,nb_frames \
+    -show_entries stream=codec_name,profile,level,pix_fmt,width,height,r_frame_rate,nb_frames,duration \
     -of default=nw=1 "$OUTPUT" 2>/dev/null || true)
   vget() { printf '%s\n' "$vinfo" | awk -v k="$1" -F= '$1 == k { sub(/^[^=]*=/, ""); print; exit }'; }
 
@@ -732,6 +774,12 @@ verify_output() {
   h=$(vget height)
   rate=$(vget r_frame_rate)
   frames=$(vget nb_frames)
+  local vdur
+  vdur=$(vget duration)
+  # Matroska and other containers may leave the stream duration empty or 0.
+  if ! awk -v d="$vdur" 'BEGIN { exit !(d ~ /^[0-9]+([.][0-9]+)?$/ && d + 0 > 0) }'; then
+    vdur=''
+  fi
 
   tol=$(awk -v f="$FPS_OUT_NUM" 'BEGIN { t = 3 / f; if (t < 0.25) t = 0.25; printf "%.3f", t }')
   if [ -z "$out_dur" ]; then
@@ -741,6 +789,19 @@ verify_output() {
     v_ok "duration $(awk -v d="$out_dur" 'BEGIN { printf "%.3fs", d }') (expected ${EXPECTED}s, tolerance ${tol}s)"
   else
     v_fail "duration $(awk -v d="$out_dur" 'BEGIN { printf "%.3fs", d }') (expected ${EXPECTED}s, tolerance ${tol}s)"
+  fi
+
+  # format duration follows the longer stream (usually audio), so check the
+  # picture on its own: a short video stream is how frame loss shows up.
+  local vtol
+  vtol=$(awk -v f="$FPS_OUT_NUM" 'BEGIN { t = 2 / f + 0.05; printf "%.3f", t }')
+  if [ -z "$vdur" ]; then
+    v_skip "video duration (container reports none)"
+  elif awk -v a="$vdur" -v b="$EXPECTED" -v t="$vtol" \
+      'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d <= t) }'; then
+    v_ok "video duration $(awk -v d="$vdur" 'BEGIN { printf "%.3fs", d }') (expected ${EXPECTED}s, tolerance ${vtol}s)"
+  else
+    v_fail "video duration $(awk -v d="$vdur" 'BEGIN { printf "%.3fs", d }') (expected ${EXPECTED}s, tolerance ${vtol}s)"
   fi
 
   if [ "$codec" = 'h264' ]; then
@@ -778,32 +839,46 @@ verify_output() {
   fi
 
   if [[ $frames =~ ^[0-9]+$ ]]; then
-    local expected_frames
-    expected_frames=$(awk -v e="$EXPECTED" -v f="$FPS_OUT_NUM" \
-      'BEGIN { printf "%d", e * f + 0.5 }')
-    if awk -v a="$frames" -v b="$expected_frames" \
-        'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d <= 2) }'; then
-      v_ok "frame count ${frames} (expected ~${expected_frames})"
+    if awk -v a="$frames" -v b="$FRAMES_TOTAL" \
+        'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d <= 1) }'; then
+      v_ok "frame count ${frames} (expected ${FRAMES_TOTAL})"
     else
-      v_fail "frame count ${frames} (expected ~${expected_frames})"
+      v_fail "frame count ${frames} (expected ${FRAMES_TOTAL})"
     fi
   else
     v_skip "frame count (container reports none)"
   fi
 
-  local ainfo a_codec a_rate a_ch
+  local ainfo a_codec a_rate a_ch a_dur
   if (( HAS_AUDIO )); then
     ainfo=$("$FFPROBE" -v error -select_streams a:0 \
-      -show_entries stream=codec_name,sample_rate,channels -of default=nw=1 "$OUTPUT" 2>/dev/null || true)
+      -show_entries stream=codec_name,sample_rate,channels,duration -of default=nw=1 "$OUTPUT" 2>/dev/null || true)
     aget() { printf '%s\n' "$ainfo" | awk -v k="$1" -F= '$1 == k { sub(/^[^=]*=/, ""); print; exit }'; }
     a_codec=$(aget codec_name)
     a_rate=$(aget sample_rate)
     a_ch=$(aget channels)
+    a_dur=$(aget duration)
+    if ! awk -v d="$a_dur" 'BEGIN { exit !(d ~ /^[0-9]+([.][0-9]+)?$/ && d + 0 > 0) }'; then
+      a_dur=''
+    fi
     if [ "$a_codec" = 'aac' ]; then
       v_ok "audio codec aac"
     else
       v_fail "audio codec ${a_codec:-none} (expected aac)"
     fi
+
+    # A/V drift is the symptom of per-segment frame loss; keep it bounded.
+    local stol
+    stol=$(awk -v f="$FPS_OUT_NUM" 'BEGIN { t = 3 / f; if (t < 0.1) t = 0.1; printf "%.3f", t }')
+    if [ -z "$vdur" ] || [ -z "$a_dur" ]; then
+      v_skip "A/V duration delta (streams report none)"
+    elif awk -v v="$vdur" -v a="$a_dur" -v t="$stol" \
+        'BEGIN { d = v - a; if (d < 0) d = -d; exit !(d <= t) }'; then
+      v_ok "A/V duration delta $(awk -v v="$vdur" -v a="$a_dur" 'BEGIN { d = v - a; if (d < 0) d = -d; printf "%.3fs", d }') (tolerance ${stol}s)"
+    else
+      v_fail "A/V duration delta $(awk -v v="$vdur" -v a="$a_dur" 'BEGIN { d = v - a; if (d < 0) d = -d; printf "%.3fs", d }') (tolerance ${stol}s)"
+    fi
+
     if (( IOS )); then
       if [ "$a_rate" = '48000' ] && [ "$a_ch" = '2' ]; then
         v_ok "audio 48000 Hz 2 ch"
@@ -823,7 +898,7 @@ verify_output() {
     local prof lvl
     prof=$(vget profile)
     lvl=$(vget level)
-    if [ "${prof,,}" = 'high' ]; then
+    if [ "$(printf '%s' "$prof" | tr '[:upper:]' '[:lower:]')" = 'high' ]; then
       v_ok "profile High"
     else
       v_fail "profile ${prof:-unknown} (expected High)"
